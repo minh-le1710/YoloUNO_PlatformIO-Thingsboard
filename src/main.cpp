@@ -95,36 +95,39 @@ void patternHot()
 //
 void showHumidityBar(float hum)
 {
-  // Quy đổi 0–100% -> 0..NEO_COUNT (0..10)
-  int level = (int)round((hum / 100.0f) * NEO_COUNT);
-  level = constrain(level, 0, NEO_COUNT);
-
+  // // Quy đổi 0–100% -> 0..NEO_COUNT (0..10)
+  // int level = (int)round((hum / 100.0f) * NEO_COUNT);
+  // level = constrain(level, 0, NEO_COUNT);
+  hum = g_humidity;
+  int level = 0;
   strip.clear();
 
-  for (int i = 0; i < level; ++i)
-  {
-    uint8_t r, g, b;
-
-    if (i < 3) {
+  if (hum < 40.0f) {
       // mức 1-3 → xanh lá
-      r = 0;   g = 255; b = 0;
-    } else if (i < 7) {
+      level = 1;
+      strip.setPixelColor(0, strip.Color(0, 255, 0)); // xanh lá
+      strip.setPixelColor(1, strip.Color(0, 0, 0));
+      strip.setPixelColor(2, strip.Color(0, 0, 0));
+      strip.setPixelColor(3, strip.Color(0, 0, 0));
+    } else if (hum < 70.0f && hum >= 40.0f) {
       // mức 4-7 → vàng
-      r = 255; g = 255; b = 0;
+      level = 2;
+      strip.setPixelColor(1, strip.Color(255, 255, 0)); // vàng 
+      strip.setPixelColor(0, strip.Color(0, 0, 0));
+      strip.setPixelColor(2, strip.Color(0, 0, 0));
+      strip.setPixelColor(3, strip.Color(0, 0, 0));
     } else {
       // mức 8-10 → đỏ
-      r = 255; g = 0;   b = 0;
-    }
-
-    strip.setPixelColor(i, strip.Color(r, g, b));
+      level = 3;
+      strip.setPixelColor(2, strip.Color(255, 0, 0)); // đỏ
+      strip.setPixelColor(0, strip.Color(0, 0, 0));
+      strip.setPixelColor(1, strip.Color(0, 0, 0));
+      strip.setPixelColor(3, strip.Color(0, 0, 0));
   }
 
   // các led từ "level" tới 9 mặc định là off
   strip.show();
-
-  Serial.print("[NeoPixel] hum = ");
-  Serial.print(hum);
-  Serial.print(" %, level = ");
+  Serial.print("[NeoPixel] level = ");
   Serial.println(level);
 }
 
@@ -161,7 +164,7 @@ void vTaskSensor(void *pvParameters)
       xSemaphoreGive(xHumSemaphore);
     }
 
-    vTaskDelay(pdMS_TO_TICKS(2000));   // chu kỳ đọc ~2s
+    vTaskDelay(pdMS_TO_TICKS(10000));   // chu kỳ đọc ~2s
   }
 }
 
@@ -217,13 +220,12 @@ void vTaskNeoPixel(void *pvParameters)
   {
     if (xSemaphoreTake(xHumSemaphore, portMAX_DELAY) == pdTRUE)
     {
-      float hum = g_humidity;
       Serial.print("[NeoPixel] Received new humidity = ");
-      Serial.print(hum);
+      Serial.print(g_humidity);
       Serial.println(" %");
 
       // vẽ thanh mức độ ẩm
-      showHumidityBar(hum);
+      showHumidityBar(g_humidity);
     }
   }
 }
@@ -238,6 +240,8 @@ void setup()
   Serial.println("=== Task 1 & Task 2: DHT22 + Single LED (Temp) + NeoPixel 10-level Humidity Bar ===");
   Wire.begin(SDA_PIN, SCL_PIN);
   dht20.begin();
+  strip.begin();
+  strip.setBrightness(60);
 
   // Tạo binary semaphore
   xTempSemaphore = xSemaphoreCreateBinary();
